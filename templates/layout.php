@@ -17,7 +17,6 @@ $nav = match ($role) {
         '/factory/usage' => 'Material usage',
     ],
     'Sales Person' => [
-        '/sales' => 'Dashboard',
         '/sales/new' => 'New sale',
         '/sales/products' => 'Products',
         '/sales/customers' => 'Customers',
@@ -78,6 +77,9 @@ $nav = match ($role) {
                 <div class="alert <?= Http::e($flash['type']) ?>"<?= in_array($flash['type'], ['success', 'deleted'], true) ? ' data-auto-dismiss' : '' ?> role="status"><?= Http::e($flash['message']) ?></div>
             <?php endforeach; ?>
             <?= $content ?>
+            <?php if ($role === 'Sales Person' && rtrim($path, '/') !== rtrim(Http::basePath() . '/sales', '/')): ?>
+                <p class="page-back"><a class="button secondary" href="<?= Http::e(Http::url('/sales')) ?>">Back</a></p>
+            <?php endif; ?>
         </main>
     </div>
 </div>

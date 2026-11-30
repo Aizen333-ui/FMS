@@ -10,9 +10,10 @@
 <body>
 <main id="main">
     <?php foreach (Http::flashes() as $flash): ?>
-        <p class="alert <?= Http::e($flash['type']) ?> no-print" role="status"><?= Http::e($flash['message']) ?></p>
+        <p class="alert <?= Http::e($flash['type']) ?> no-print"<?= in_array($flash['type'], ['success', 'deleted'], true) ? ' data-auto-dismiss' : '' ?> role="status"><?= Http::e($flash['message']) ?></p>
     <?php endforeach; ?>
     <?= $content ?>
 </main>
+<script src="<?= Http::e(Http::url('/assets/app.js')) ?>"></script>
 </body>
 </html>

@@ -46,6 +46,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card strong { font-size: 1.6rem; }
 .grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 1rem; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
+.sale-actions { margin-top: 1rem; }
 .user-search { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .user-search label { flex: 0 1 320px; }
 .stock-remove-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
@@ -56,6 +57,9 @@ input, select, textarea { background: white; border: 1px solid #cfc3b2; border-r
 textarea { min-height: 4.5rem; }
 input:focus, select:focus, textarea:focus, button:focus { outline: 3px solid #e7b48a; outline-offset: 1px; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.search-actions { align-items: center; }
+.search-actions button, .search-actions .button { padding-left: 0.6rem; padding-right: 0.6rem; }
+.search-actions .button { display: flex; align-items: center; justify-content: center; text-align: center; }
 button, .button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 0.6rem 0.9rem; text-decoration: none; cursor: pointer; display: inline-block; }
 button.secondary, .button.secondary { background: #3f4d45; }
 button.danger { background: var(--err); }
@@ -69,6 +73,16 @@ button.danger { background: var(--err); }
 .audit-log-wrap { max-height: 20rem; overflow: auto; }
 .audit-log-wrap thead { position: sticky; top: 0; background: var(--panel); }
 .page-back { margin: 1rem 0 0; }
+.return-lookup { display: grid; gap: 0.5rem; }
+.return-lookup h2, .return-lookup p { margin: 0; }
+.return-sale, .return-history { margin-top: 1rem; }
+.return-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.return-summary > div { background: #f6f1e8; border-radius: 8px; padding: 0.65rem 0.75rem; }
+.return-summary dt { color: var(--muted); font-size: 0.82rem; }
+.return-summary dd { margin: 0; font-weight: 600; }
+.return-form { gap: 0.65rem; }
+.return-form > h3, .return-form > .note { margin: 0; }
+.return-fields { margin-top: 0; }
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; font-weight: 700; margin-bottom: 0.4rem; }
 th, td { text-align: left; padding: 0.5rem 0.45rem; border-bottom: 1px solid var(--line); vertical-align: top; }

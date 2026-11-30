@@ -251,6 +251,62 @@ $page = ob_get_clean();
 check(str_contains($page, 'Not allowed'), 'sales role cannot open the owner dashboard');
 check(http_response_code() === 403, 'forbidden status is 403');
 
+$_SERVER['REQUEST_URI'] = '/sales/products';
+ob_start();
+Http::render('sales/products', ['title' => 'Products', 'rows' => [], 'search' => '', 'filter' => 'All Products']);
+$page = ob_get_clean();
+check(str_contains($page, 'href="/sales">Back</a>'), 'sales pages link back to the sales dashboard');
+check(strpos($page, 'href="/sales">Back</a>') > strpos($page, '</section>'), 'sales page back button appears after its content');
+check(!str_contains($page, 'href="/sales">Dashboard</a>'), 'sales sidebar omits the dashboard link');
+
+ob_start();
+Http::render('sales/invoice', ['title' => 'Invoice INV-1', 'sale' => [
+    'InvoiceNo' => 'INV-1', 'SaleDate' => date('Y-m-d'), 'CustomerName' => 'Customer',
+    'PaymentMethod' => 'Cash', 'items' => [], 'SubTotal' => 0, 'Discount' => 0,
+    'Tax' => 0, 'GrandTotal' => 0,
+]], 'print');
+$page = ob_get_clean();
+check(str_contains($page, 'href="/sales">Back</a>'), 'invoice links back to the sales dashboard');
+check(strpos($page, 'href="/sales">Back</a>') > strpos($page, 'Print invoice'), 'invoice back button appears at the end');
+
+$_SERVER['REQUEST_URI'] = '/sales/returns';
+unset($_SESSION['old']);
+ob_start();
+Http::render('sales/returns', [
+    'title' => 'Returns',
+    'number' => 'INV-TEST',
+    'lookupMessage' => null,
+    'invoice' => [
+        'InvoiceNo' => 'INV-TEST',
+        'CustomerName' => 'Test Customer',
+        'SaleDate' => date('Y-m-d'),
+        'PaymentMethod' => 'Cash',
+        'GrandTotal' => 60,
+        'items' => [[
+            'SaleItemID' => 1,
+            'ProductName' => 'Tuff Tile',
+            'Quantity' => 3,
+            'ReturnedQty' => 1,
+            'UnitPrice' => 20,
+        ]],
+    ],
+    'history' => [],
+]);
+$page = ob_get_clean();
+check(str_contains($page, 'aria-current="page">Returns</a>'), 'returns page is marked active in the sales sidebar');
+check(str_contains($page, '<h2>Return sale: INV-TEST</h2>'), 'returns page presents the selected sale as a return form');
+check(str_contains($page, 'data-available-qty="2"'), 'return form exposes the remaining returnable quantity');
+check(str_contains($page, 'data-toggle-radio'), 'return item selection can be toggled off');
+check(str_contains($page, 'name="reason"') && str_contains($page, 'name="method"'), 'return form includes reason and refund method');
+
+$_SERVER['REQUEST_URI'] = '/sales';
+ob_start();
+Http::render('sales/dashboard', ['title' => 'Sales dashboard', 'data' => [
+    'sales' => 0, 'revenue' => 0, 'orders' => 0, 'low_stock' => 0, 'recent' => [],
+]]);
+$page = ob_get_clean();
+check(!str_contains($page, 'Back to dashboard'), 'sales dashboard does not show a back button');
+
 echo "\n{$passed} passed, {$failed} failed\n";
 $report = ob_get_clean();
 echo $report;

@@ -11,8 +11,10 @@
                 <?php endforeach; ?>
             </select>
         </label>
-        <button type="submit">Search</button>
-        <a class="button secondary" href="<?= Http::e(Http::url('/sales/products')) ?>">Clear</a>
+        <div class="actions search-actions">
+            <button type="submit">Search</button>
+            <a class="button secondary" href="<?= Http::e(Http::url('/sales/products')) ?>">Clear</a>
+        </div>
     </form>
     <p class="note">Low stock means quantity above zero and at most 5,000. This list shows each production batch.</p>
     <div class="table-wrap">

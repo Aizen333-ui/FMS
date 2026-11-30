@@ -77,16 +77,18 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
             </label>
             <button class="secondary" type="submit">Remove</button>
         </form>
-        <form method="post" class="stack" style="margin-top:1rem">
+        <form method="post" class="stack" id="complete-sale-form" style="margin-top:1rem">
             <?= Http::csrfField() ?>
             <input type="hidden" name="action" value="complete">
             <div class="form-grid">
                 <label>Discount amount
-                    <input name="discount" inputmode="decimal" value="0">
+                    <input name="discount" inputmode="decimal">
                 </label>
                 <label>Tax percent
-                    <input name="tax" inputmode="decimal" value="0">
+                    <input name="tax" inputmode="decimal">
                 </label>
+            </div>
+            <div class="form-grid">
                 <label>Payment method
                     <select name="method" required>
                         <option value="">Select payment method...</option>
@@ -104,15 +106,15 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
                     </select>
                 </label>
             </div>
-            <div class="actions">
-                <button type="submit">Complete sale</button>
-            </div>
         </form>
-        <form method="post">
-            <?= Http::csrfField() ?>
-            <input type="hidden" name="action" value="clear">
-            <button class="secondary" type="submit">Clear</button>
-        </form>
+        <div class="actions sale-actions">
+            <button type="submit" form="complete-sale-form">Complete sale</button>
+            <form method="post">
+                <?= Http::csrfField() ?>
+                <input type="hidden" name="action" value="clear">
+                <button class="secondary" type="submit">Clear</button>
+            </form>
+        </div>
     </section>
 </div>
 <section class="panel" style="margin-top:1rem">

@@ -4,8 +4,10 @@
         <label>Search name, phone, or address
             <input name="q" value="<?= Http::e($search) ?>">
         </label>
-        <button type="submit">Search</button>
-        <a class="button secondary" href="<?= Http::e(Http::url('/sales/customers')) ?>">Clear</a>
+        <div class="actions search-actions">
+            <button type="submit">Search</button>
+            <a class="button secondary" href="<?= Http::e(Http::url('/sales/customers')) ?>">Clear</a>
+        </div>
     </form>
 </section>
 <section class="panel" style="margin-top:1rem">
@@ -34,7 +36,7 @@
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr>
-                    <td><input type="radio" name="customer_id" value="<?= Http::e($row['CustomerID']) ?>" data-customer='<?= Http::e(json_encode($row, JSON_HEX_APOS | JSON_HEX_QUOT)) ?>' aria-label="Select <?= Http::e($row['CustomerName']) ?>"></td>
+                    <td><input type="radio" name="customer_id" data-toggle-radio value="<?= Http::e($row['CustomerID']) ?>" data-customer='<?= Http::e(json_encode($row, JSON_HEX_APOS | JSON_HEX_QUOT)) ?>' aria-label="Select <?= Http::e($row['CustomerName']) ?>"></td>
                     <td><?= Http::e($row['CustomerID']) ?></td>
                     <td><?= Http::e($row['CustomerName']) ?></td>
                     <td><?= Http::e($row['Phone']) ?></td>
@@ -50,11 +52,18 @@
 <script>
 document.querySelectorAll("[data-customer]").forEach(function (radio) {
     radio.addEventListener("change", function () {
-        const row = JSON.parse(radio.getAttribute("data-customer"));
         const form = document.getElementById("customer-form");
-        form.name.value = row.CustomerName;
-        form.phone.value = row.Phone || "";
-        form.address.value = row.Address || "";
+        const selected = form.querySelector("[name=customer_id]:checked");
+        if (selected) {
+            const row = JSON.parse(selected.getAttribute("data-customer"));
+            form.name.value = row.CustomerName;
+            form.phone.value = row.Phone || "";
+            form.address.value = row.Address || "";
+        } else {
+            form.name.value = "";
+            form.phone.value = "";
+            form.address.value = "";
+        }
     });
 });
 </script>

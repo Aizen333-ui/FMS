@@ -12,8 +12,10 @@
                 <?php endforeach; ?>
             </select>
         </label>
-        <button type="submit">Search</button>
-        <a class="button secondary" href="<?= Http::e(Http::url('/sales/history')) ?>">Clear</a>
+        <div class="actions search-actions">
+            <button type="submit">Search</button>
+            <a class="button secondary" href="<?= Http::e(Http::url('/sales/history')) ?>">Clear</a>
+        </div>
     </form>
     <div class="table-wrap">
         <table>

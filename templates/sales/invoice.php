@@ -1,6 +1,5 @@
 <?php use Fms\Http; ?>
 <article class="invoice">
-    <p class="no-print"><a href="<?= Http::e(Http::url('/sales/new')) ?>">Back to sales</a></p>
     <h1><?= Http::e($companyName) ?></h1>
     <h2>SALES INVOICE</h2>
     <div class="invoice-meta">
@@ -30,4 +29,5 @@
     </div>
     <p style="text-align:center">Thank you for your business!</p>
     <p class="no-print"><button type="button" onclick="window.print()">Print invoice</button></p>
+    <p class="page-back no-print"><a class="button secondary" href="<?= Http::e(Http::url('/sales')) ?>">Back</a></p>
 </article>
