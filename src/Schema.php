@@ -36,6 +36,26 @@ final class Schema
         }
     }
 
+    public static function ensureProductUnitPrice(PDO $pdo): void
+    {
+        $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $columns = $pdo->query('PRAGMA table_info(Products)')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($columns as $column) {
+                if (strtolower((string) $column['name']) === 'unitprice') {
+                    return;
+                }
+            }
+            $pdo->exec('ALTER TABLE Products ADD COLUMN UnitPrice REAL NULL');
+            return;
+        }
+
+        $column = $pdo->query("SHOW COLUMNS FROM Products LIKE 'UnitPrice'")->fetch(PDO::FETCH_ASSOC);
+        if ($column === false) {
+            $pdo->exec('ALTER TABLE Products ADD COLUMN UnitPrice DECIMAL(18,2) NULL');
+        }
+    }
+
     public static function apply(PDO $pdo): void
     {
         $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -51,6 +71,7 @@ final class Schema
         foreach (self::statements((string) file_get_contents($file)) as $statement) {
             $pdo->exec($statement);
         }
+        self::ensureProductUnitPrice($pdo);
     }
 
     /** @return list<string> */

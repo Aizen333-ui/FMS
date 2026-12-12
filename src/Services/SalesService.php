@@ -61,8 +61,12 @@ final class SalesService
         if ($customerId <= 0 || Database::one('SELECT CustomerID FROM Customers WHERE CustomerID = ?', [$customerId]) === null) {
             throw new ValidationException('Select customer.');
         }
-        if (ProductService::find($product) === null) {
+        $knownProduct = ProductService::find($product);
+        if ($knownProduct === null) {
             throw new ValidationException('Select product.');
+        }
+        if ($knownProduct['UnitPrice'] === null) {
+            throw new ValidationException('Set a unit price for this product before adding it to a sale.');
         }
         if (!preg_match('/^\d+$/', $quantityText)) {
             throw new ValidationException('Enter valid quantity.');
@@ -143,11 +147,12 @@ final class SalesService
     public static function availableProducts(): array
     {
         return Database::all(
-            'SELECT ProductName, SUM(Quantity) AS Quantity
-             FROM Production
-             WHERE Quantity > 0
-             GROUP BY ProductName
-             ORDER BY ProductName'
+            'SELECT pr.ProductName, SUM(pr.Quantity) AS Quantity, p.Unit, p.UnitPrice
+             FROM Production pr
+             LEFT JOIN Products p ON p.Name = pr.ProductName
+             WHERE pr.Quantity > 0
+             GROUP BY pr.ProductName, p.Unit, p.UnitPrice
+             ORDER BY pr.ProductName'
         );
     }
 
@@ -250,8 +255,12 @@ final class SalesService
 
     private static function allocateLine(int $saleId, string $product, int $quantity, float $price): void
     {
-        if (ProductService::find($product) === null || $quantity <= 0) {
+        $knownProduct = ProductService::find($product);
+        if ($knownProduct === null || $quantity <= 0) {
             throw new ValidationException('Select product.');
+        }
+        if ($knownProduct['UnitPrice'] === null) {
+            throw new ValidationException('Set a unit price for this product before completing the sale.');
         }
         $rows = Database::all(
             'SELECT ProductionID, Quantity FROM Production
@@ -343,6 +352,51 @@ final class SalesService
             'revenue' => $revenue,
             'low_stock' => $low,
             'recent' => self::recent(10),
+            'monthly_chart' => self::monthlyChart(),
         ];
+    }
+
+    private static function monthlyChart(): array
+    {
+        $currentMonth = new \DateTimeImmutable(date('Y-m-01'));
+        $start = $currentMonth->modify('-5 months')->format('Y-m-d') . ' 00:00:00';
+        $end = $currentMonth->modify('+1 month')->format('Y-m-d') . ' 00:00:00';
+        $byMonth = [];
+        foreach (Database::all(
+            'SELECT SUBSTR(SaleDate, 1, 7) AS Month, COUNT(*) AS Orders
+             FROM Sales
+             WHERE SaleDate >= ? AND SaleDate < ?
+             GROUP BY SUBSTR(SaleDate, 1, 7)',
+            [$start, $end]
+        ) as $row) {
+            $byMonth[(string) $row['Month']] = [
+                'Orders' => (int) $row['Orders'],
+                'Revenue' => 0.0,
+            ];
+        }
+        foreach (Database::all(
+            'SELECT SUBSTR(PaymentDate, 1, 7) AS Month, SUM(AmountPaid) AS Revenue
+             FROM SalesPayment
+             WHERE PaymentDate >= ? AND PaymentDate < ?
+             GROUP BY SUBSTR(PaymentDate, 1, 7)',
+            [$start, $end]
+        ) as $row) {
+            $key = (string) $row['Month'];
+            $byMonth[$key] ??= ['Orders' => 0, 'Revenue' => 0.0];
+            $byMonth[$key]['Revenue'] = (float) $row['Revenue'];
+        }
+
+        $chart = [];
+        for ($offset = 5; $offset >= 0; $offset--) {
+            $month = $currentMonth->modify("-{$offset} months");
+            $key = $month->format('Y-m');
+            $row = $byMonth[$key] ?? [];
+            $chart[] = [
+                'Label' => $month->format('M Y'),
+                'Revenue' => (float) ($row['Revenue'] ?? 0),
+                'Orders' => (int) ($row['Orders'] ?? 0),
+            ];
+        }
+        return $chart;
     }
 }

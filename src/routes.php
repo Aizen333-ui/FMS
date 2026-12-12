@@ -43,8 +43,10 @@ function register_routes(Router $router): void
     $router->map('GET', '/sales/new', [SalesController::class, 'sale'], $sales);
     $router->map('POST', '/sales/new', [SalesController::class, 'sale'], $sales);
     $router->map('GET', '/sales/products', [SalesController::class, 'products'], $sales);
+    $router->map('POST', '/sales/products/quick-add', [SalesController::class, 'quickAddProduct'], $sales);
     $router->map('GET', '/sales/customers', [SalesController::class, 'customers'], $sales);
     $router->map('POST', '/sales/customers', [SalesController::class, 'customers'], $sales);
+    $router->map('POST', '/sales/customers/quick-add', [SalesController::class, 'quickAddCustomer'], $sales);
     $router->map('GET', '/sales/history', [SalesController::class, 'history'], $sales);
     $router->map('GET', '/sales/returns', [SalesController::class, 'returns'], $sales);
     $router->map('POST', '/sales/returns', [SalesController::class, 'returns'], $sales);

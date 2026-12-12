@@ -59,6 +59,14 @@ check($config['connection_string'] === '', 'committed connection string stays em
 
 Schema::apply(Database::pdo());
 check(Database::driver() === 'sqlite', 'test database is sqlite');
+$legacyProducts = new \PDO('sqlite::memory:');
+$legacyProducts->exec('CREATE TABLE Products (ProductID INTEGER PRIMARY KEY, Name TEXT NOT NULL, Unit TEXT NOT NULL)');
+$legacyProducts->exec("INSERT INTO Products (Name, Unit) VALUES ('Legacy Product', 'Piece')");
+Schema::ensureProductUnitPrice($legacyProducts);
+check(
+    $legacyProducts->query('SELECT UnitPrice FROM Products')->fetchColumn() === null,
+    'product price migration leaves existing products unpriced'
+);
 Database::execute(
     'INSERT INTO RawMaterial (Name, Quantity, Unit, UnitPrice) VALUES (?, ?, ?, ?)',
     ['Legacy Lime', 4, 'Pail', 8]
@@ -122,20 +130,45 @@ check(WorkerService::countsByRole()['Senior Electrical Technician'] === 1, 'work
 
 check(ProductService::list() === [], 'products start empty, like workers');
 expect(fn () => ProductionService::record('Tuff Tile', '1', date('Y-m-d')), 'select a product', 'production requires a product the owner added');
-ProductService::add('Tuff Tile', 'Sqft');
-ProductService::add('Solid Block', 'Piece');
-ProductService::add('Hollow Block', 'Piece');
+ProductService::add('Tuff Tile', 'Sqft', '20');
+ProductService::add('Solid Block', 'Piece', '35');
+ProductService::add('Hollow Block', 'Piece', '40');
+expect(fn () => ProductService::add('Invalid Price Product', 'Piece', '-1'), 'unit price', 'product unit price cannot be negative');
+Database::execute(
+    'INSERT INTO Products (Name, Unit, UnitPrice) VALUES (?, ?, ?)',
+    ['Legacy Unpriced Product', 'Piece', null]
+);
+$unpricedId = (int) Database::pdo()->lastInsertId();
+expect(
+    fn () => SalesService::addToCart($id, 'Legacy Unpriced Product', '1', '5'),
+    'unit price',
+    'an unpriced legacy product cannot be added to a sale'
+);
+ProductService::updatePrice($unpricedId, '5.25');
+check(
+    abs((float) ProductService::find('Legacy Unpriced Product')['UnitPrice'] - 5.25) < 0.001,
+    'owner can set a price on an existing unpriced product'
+);
 expect(fn () => ProductService::remove(0), 'Select a product', 'product removal requires a selected product');
 expect(fn () => ProductionService::record('Tuff Tile', '10001', date('Y-m-d')), '10000', 'production above 10000 is rejected');
 expect(fn () => ProductionService::record('Tuff Tile', '0', date('Y-m-d')), '10000', 'zero production is rejected');
 expect(fn () => ProductionService::record('Tuff Tile', '5', '2999-01-01'), 'Future', 'future production date is rejected');
 ProductionService::record('Tuff Tile', '4', date('Y-m-d'));
 ProductionService::record('Tuff Tile', '3', date('Y-m-d'));
+$stockRows = SalesService::availableProducts();
+$tuffStock = array_values(array_filter(
+    $stockRows,
+    static fn (array $row): bool => $row['ProductName'] === 'Tuff Tile'
+))[0] ?? null;
+check(
+    $tuffStock !== null && abs((float) $tuffStock['UnitPrice'] - 20.0) < 0.001,
+    'available stock includes the saved product unit price'
+);
 ProductionService::record('Solid Block', '500', date('Y-m-d'));
 ProductionService::record('Hollow Block', '501', date('Y-m-d'));
 $tuffTile = ProductService::find('Tuff Tile');
 expect(fn () => ProductService::remove((int) $tuffTile['ProductID']), 'production records', 'product with production history cannot be removed');
-ProductService::add('Temporary Product', 'Unit');
+ProductService::add('Temporary Product', 'Unit', '0');
 $temporaryProduct = ProductService::find('Temporary Product');
 ProductService::remove((int) $temporaryProduct['ProductID']);
 check(ProductService::find('Temporary Product') === null, 'unused product can be removed');
@@ -213,6 +246,15 @@ $items = Database::all('SELECT ProductionID, Quantity FROM SaleItems WHERE SaleI
 check(count($items) === 2 && (float) $items[0]['Quantity'] === 4.0 && (float) $items[1]['Quantity'] === 1.0, 'sale lines follow oldest production first');
 $paid = (float) Database::value('SELECT AmountPaid FROM SalesPayment WHERE SaleID = ?', [$saleId]);
 check(abs($paid - 95.0) < 0.001, 'sales payment stores the grand total');
+$currentMonthSales = array_values(array_filter(
+    SalesService::dashboard()['monthly_chart'],
+    static fn (array $row): bool => $row['Label'] === date('M Y')
+))[0] ?? null;
+check(
+    $currentMonthSales !== null && (int) $currentMonthSales['Orders'] === 1
+        && abs($currentMonthSales['Revenue'] - 95.0) < 0.001,
+    'sales dashboard chart summarizes monthly orders and revenue'
+);
 
 $firstStock = (float) Database::value('SELECT Quantity FROM Production WHERE ProductionID = ?', [(int) $items[0]['ProductionID']]);
 ReturnService::process((int) Database::value('SELECT SaleItemID FROM SaleItems WHERE SaleID = ? ORDER BY SaleItemID LIMIT 1', [$saleId]), '4', 'Damaged', 'Cash', 'cracked');
@@ -250,6 +292,60 @@ $router->dispatch('GET', '/owner');
 $page = ob_get_clean();
 check(str_contains($page, 'Not allowed'), 'sales role cannot open the owner dashboard');
 check(http_response_code() === 403, 'forbidden status is 403');
+
+http_response_code(200);
+$_SESSION['csrf'] = 'quick-add-test-token';
+$_POST = ['_csrf' => 'quick-add-test-token', 'name' => 'Quick Add Customer', 'phone' => '', 'address' => ''];
+$_SERVER['REQUEST_METHOD'] = 'POST';
+ob_start();
+$router->dispatch('POST', '/sales/customers/quick-add');
+$quickCustomer = json_decode(ob_get_clean(), true);
+check(
+    is_array($quickCustomer) && ($quickCustomer['item']['name'] ?? '') === 'Quick Add Customer'
+        && (int) ($quickCustomer['item']['id'] ?? 0) > 0,
+    'sales quick-add endpoint creates a customer and returns its option data'
+);
+
+$_POST = ['_csrf' => 'quick-add-test-token', 'name' => 'Quick Add Product', 'unit' => 'Piece', 'unit_price' => '12.50'];
+ob_start();
+$router->dispatch('POST', '/sales/products/quick-add');
+$quickProduct = json_decode(ob_get_clean(), true);
+check(
+    is_array($quickProduct) && ($quickProduct['item']['name'] ?? '') === 'Quick Add Product'
+        && ($quickProduct['item']['unit'] ?? '') === 'Piece'
+        && (float) ($quickProduct['item']['unit_price'] ?? 0) === 12.5
+        && (int) ($quickProduct['item']['id'] ?? 0) > 0,
+    'sales quick-add endpoint creates a product and returns its option data'
+);
+
+$_SERVER['REQUEST_URI'] = '/sales/new';
+ob_start();
+Http::render('sales/new', [
+    'title' => 'New sale',
+    'customers' => [],
+    'products' => [
+        ['ProductName' => 'Priced Product', 'Quantity' => 4, 'Unit' => 'Piece', 'UnitPrice' => 12.5],
+        ['ProductName' => 'Unpriced Product', 'Quantity' => 2, 'Unit' => 'Piece', 'UnitPrice' => null],
+    ],
+    'catalog' => [
+        ['Name' => 'Priced Product', 'Unit' => 'Piece', 'UnitPrice' => 12.5],
+        ['Name' => 'Unpriced Product', 'Unit' => 'Piece', 'UnitPrice' => null],
+    ],
+    'cart' => ['customer_id' => 0, 'lines' => []],
+    'completed' => [],
+    'totals' => ['subtotal' => 0, 'grand' => 0],
+]);
+$page = ob_get_clean();
+check(
+    str_contains($page, 'data-open-quick-add="customer"')
+        && str_contains($page, 'data-open-quick-add="product"')
+        && str_contains($page, '<dialog class="quick-add-dialog"')
+        && str_contains($page, 'data-unit-price="12.5"')
+        && str_contains($page, 'Unpriced Product (Piece) — Set price first')
+        && str_contains($page, 'Rs 12.50 / Piece')
+        && str_contains($page, 'Unit price not set'),
+    'new sale shows stock prices and only enables priced products'
+);
 
 $_SERVER['REQUEST_URI'] = '/sales/products';
 ob_start();
@@ -302,7 +398,7 @@ check(str_contains($page, 'name="reason"') && str_contains($page, 'name="method"
 $_SERVER['REQUEST_URI'] = '/sales';
 ob_start();
 Http::render('sales/dashboard', ['title' => 'Sales dashboard', 'data' => [
-    'sales' => 0, 'revenue' => 0, 'orders' => 0, 'low_stock' => 0, 'recent' => [],
+    'sales' => 0, 'revenue' => 0, 'orders' => 0, 'low_stock' => 0, 'recent' => [], 'monthly_chart' => [],
 ]]);
 $page = ob_get_clean();
 check(!str_contains($page, 'Back to dashboard'), 'sales dashboard does not show a back button');

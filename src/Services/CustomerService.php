@@ -37,7 +37,7 @@ final class CustomerService
         );
     }
 
-    public static function add(string $name, string $phone, string $address): void
+    public static function add(string $name, string $phone, string $address): int
     {
         $name = trim($name);
         $phone = trim($phone);
@@ -52,7 +52,9 @@ final class CustomerService
         if ($count < 1) {
             throw new ValidationException('No rows affected. Customer was not added.');
         }
+        $id = (int) Database::pdo()->lastInsertId();
         Audit::add(Auth::username() ?? 'system', 'Customer Added', 'Customers', "Added customer '{$name}'", 'Success');
+        return $id;
     }
 
     public static function update(int $id, string $name, string $phone, string $address): void

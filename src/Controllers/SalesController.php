@@ -71,11 +71,13 @@ final class SalesController
             $totals = SalesService::totals($cart['lines'], 0, 0);
         } catch (ValidationException) {
         }
+        $catalog = ProductService::list();
+        $products = SalesService::availableProducts();
         Http::render('sales/new', [
             'title' => 'New sale',
             'customers' => CustomerService::options(),
-            'products' => SalesService::availableProducts(),
-            'catalog' => ProductService::list(),
+            'products' => $products,
+            'catalog' => $catalog,
             'cart' => $cart,
             'completed' => SalesService::recent(20),
             'totals' => $totals,
@@ -99,6 +101,43 @@ final class SalesController
             'search' => $search,
             'filter' => $filter,
         ]);
+    }
+
+    public static function quickAddCustomer(): void
+    {
+        Guard::database();
+        self::quickAdd(static function (): array {
+            $id = CustomerService::add(Http::post('name'), Http::post('phone'), Http::post('address'));
+            return ['id' => $id, 'name' => Http::post('name')];
+        });
+    }
+
+    public static function quickAddProduct(): void
+    {
+        Guard::database();
+        self::quickAdd(static function (): array {
+            $name = Http::post('name');
+            $unit = Http::post('unit');
+            $unitPrice = Http::post('unit_price');
+            $id = ProductService::add($name, $unit, $unitPrice);
+            return [
+                'id' => $id,
+                'name' => trim($name),
+                'unit' => trim($unit),
+                'unit_price' => round((float) $unitPrice, 2),
+            ];
+        });
+    }
+
+    private static function quickAdd(callable $create): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        try {
+            echo json_encode(['item' => $create()], JSON_THROW_ON_ERROR);
+        } catch (ValidationException $e) {
+            http_response_code(422);
+            echo json_encode(['error' => $e->getMessage()], JSON_THROW_ON_ERROR);
+        }
     }
 
     public static function customers(): void

@@ -62,8 +62,12 @@ final class OwnerController
                 $action = Http::post('action');
                 $id = (int) Http::post('product_id');
                 if ($action === 'add') {
-                    ProductService::add(Http::post('name'), Http::post('unit'));
+                    ProductService::add(Http::post('name'), Http::post('unit'), Http::post('unit_price'));
                     return 'Product added.';
+                }
+                if ($action === 'update_price') {
+                    ProductService::updatePrice($id, Http::post('unit_price'));
+                    return 'Product price updated.';
                 }
                 if ($action === 'delete') {
                     ProductService::remove($id);

@@ -8,39 +8,52 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
         <h2>Available stock</h2>
         <ul>
             <?php foreach ($products as $product): ?>
-                <li><?= Http::e($product['ProductName']) ?>: <?= Http::e(Http::qty($product['Quantity'])) ?></li>
+            <li>
+                <?= Http::e($product['ProductName']) ?>: <?= Http::e(Http::qty($product['Quantity'])) ?>
+                — <?= $product['UnitPrice'] === null
+                    ? 'Unit price not set'
+                    : Http::e(Http::money($product['UnitPrice']) . ' / ' . $product['Unit']) ?>
+            </li>
             <?php endforeach; ?>
             <?php if ($products === []): ?><li>No finished goods in stock.</li><?php endif; ?>
         </ul>
         <form method="post" class="stack">
             <?= Http::csrfField() ?>
             <input type="hidden" name="action" value="add">
-            <label>Customer
-                <select name="customer_id" required>
+            <div class="sale-field">
+                <div class="sale-field-label">
+                    <label for="sale-customer">Customer</label>
+                    <button class="add-inline" type="button" data-open-quick-add="customer" data-customer-endpoint="<?= Http::e(Http::url('/sales/customers/quick-add')) ?>" aria-label="Add customer" title="Add customer">+</button>
+                </div>
+                <select id="sale-customer" name="customer_id" required>
                     <option value="">Select customer...</option>
                     <?php foreach ($customers as $customer): ?>
                         <option value="<?= Http::e($customer['CustomerID']) ?>"<?= $customerId === (int) $customer['CustomerID'] ? ' selected' : '' ?>><?= Http::e($customer['CustomerName']) ?></option>
                     <?php endforeach; ?>
                 </select>
-            </label>
-            <label>Product
-                <select name="product" required>
+            </div>
+            <div class="sale-field">
+                <div class="sale-field-label">
+                    <label for="sale-product">Product</label>
+                    <button class="add-inline" type="button" data-open-quick-add="product" data-product-endpoint="<?= Http::e(Http::url('/sales/products/quick-add')) ?>" aria-label="Add product" title="Add product">+</button>
+                </div>
+                <select id="sale-product" name="product" required>
                     <option value="">Select product...</option>
                     <?php foreach ($catalog as $product): ?>
-                        <option value="<?= Http::e($product['Name']) ?>"><?= Http::e($product['Name']) ?> (<?= Http::e($product['Unit']) ?>)</option>
+                        <option value="<?= Http::e($product['Name']) ?>" data-unit-price="<?= Http::e((string) ($product['UnitPrice'] ?? '')) ?>"<?= $product['UnitPrice'] === null ? ' disabled' : '' ?>><?= Http::e($product['Name']) ?> (<?= Http::e($product['Unit']) ?>)<?= $product['UnitPrice'] === null ? ' — Set price first' : '' ?></option>
                     <?php endforeach; ?>
                 </select>
-            </label>
+            </div>
             <label>Quantity
                 <input name="quantity" inputmode="numeric" required>
             </label>
             <label>Unit price
-                <input name="unit_price" inputmode="decimal" required>
+                <input id="sale-unit-price" name="unit_price" type="number" min="0" step="0.01" inputmode="decimal" required>
             </label>
             <button type="submit">Add to cart</button>
         </form>
     </section>
-    <section class="panel" data-cart data-subtotal="<?= Http::e((string) $totals['subtotal']) ?>">
+    <section class="panel" data-cart data-subtotal="<?= Http::e((string) $totals['subtotal']) ?>" data-cart-lines="<?= Http::e((string) count($cart['lines'])) ?>">
         <h2>Cart</h2>
         <div class="table-wrap">
             <table>
@@ -117,6 +130,34 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
         </div>
     </section>
 </div>
+<dialog class="quick-add-dialog" data-quick-add-dialog aria-labelledby="quick-add-title">
+    <div class="quick-add-heading">
+        <h2 id="quick-add-title" data-quick-add-title></h2>
+        <button class="secondary" type="button" data-close-quick-add aria-label="Close">Close</button>
+    </div>
+    <form class="stack" data-quick-add-form>
+        <?= Http::csrfField() ?>
+        <label>Name
+            <input name="name" required maxlength="100" autocomplete="off">
+        </label>
+        <div data-quick-add-customer-fields hidden>
+            <label>Phone
+                <input name="phone" autocomplete="tel">
+            </label>
+            <label>Address
+                <input name="address" autocomplete="street-address">
+            </label>
+        </div>
+        <label data-quick-add-unit-field hidden>Unit
+            <input name="unit" maxlength="30" placeholder="Piece, Sqft, etc.">
+        </label>
+        <label data-quick-add-price-field hidden>Unit price (Rs)
+            <input name="unit_price" type="number" min="0" step="0.01" placeholder="0.00">
+        </label>
+        <p class="alert error" data-quick-add-error role="alert" hidden></p>
+        <button type="submit" data-quick-add-submit>Add</button>
+    </form>
+</dialog>
 <section class="panel" style="margin-top:1rem">
     <div class="table-wrap">
         <table>

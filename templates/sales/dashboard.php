@@ -6,6 +6,38 @@
     <article class="card"><span>Low stock rows</span><strong><?= Http::e((string) $data['low_stock']) ?></strong></article>
 </section>
 <p class="note">Low stock counts production rows whose quantity is 500 or less.</p>
+<div class="grid-2" style="margin-bottom:1rem">
+    <section class="panel">
+        <h2>Revenue received — last 6 months</h2>
+        <?php $maxRevenue = 1; foreach ($data['monthly_chart'] as $row) { $maxRevenue = max($maxRevenue, (float) $row['Revenue']); } ?>
+        <div class="bars">
+            <?php foreach ($data['monthly_chart'] as $row): ?>
+                <div class="bar-row">
+                    <span><?= Http::e($row['Label']) ?></span>
+                    <div class="track" role="img" aria-label="<?= Http::e(Http::money($row['Revenue'])) ?>">
+                        <span style="width: <?= Http::e((string) ((float) $row['Revenue'] / $maxRevenue * 100)) ?>%"></span>
+                    </div>
+                    <span><?= Http::e(Http::money($row['Revenue'])) ?></span>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Orders — last 6 months</h2>
+        <?php $maxOrders = 1; foreach ($data['monthly_chart'] as $row) { $maxOrders = max($maxOrders, (int) $row['Orders']); } ?>
+        <div class="bars">
+            <?php foreach ($data['monthly_chart'] as $row): ?>
+                <div class="bar-row">
+                    <span><?= Http::e($row['Label']) ?></span>
+                    <div class="track" role="img" aria-label="<?= Http::e((string) $row['Orders']) ?> orders">
+                        <span style="width: <?= Http::e((string) ((int) $row['Orders'] / $maxOrders * 100)) ?>%"></span>
+                    </div>
+                    <span><?= Http::e((string) $row['Orders']) ?></span>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+</div>
 <section class="panel">
     <div class="table-wrap">
         <table>

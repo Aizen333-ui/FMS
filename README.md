@@ -52,7 +52,7 @@ The test runner creates a temporary SQLite database through `FMS_CONNECTION_STRI
 | Sales home, new sale, products, customers, history, returns, invoice | `/sales` | Sales Person |
 | First administrator, admin login, users, admin accounts, reports, settings, backup | `/admin` | Administrator |
 
-Persisted tables match the desktop queries: `Users`, `SystemAdmins`, `AuditLogs`, `Workers`, `Products`, `MaterialCatalog`, `RawMaterial`, `Payments`, `Production`, `MaterialUsage`, `Customers`, `Sales`, `SaleItems`, `SalesPayment`, and `Returns`. The `Products` table and material catalog start empty. The owner adds each product and its unit, and adds each raw material by entering its name, unit, quantity, and unit price. Nothing is inserted ahead of time.
+Persisted tables match the desktop queries: `Users`, `SystemAdmins`, `AuditLogs`, `Workers`, `Products`, `MaterialCatalog`, `RawMaterial`, `Payments`, `Production`, `MaterialUsage`, `Customers`, `Sales`, `SaleItems`, `SalesPayment`, and `Returns`. The `Products` table and material catalog start empty. The owner adds each product with its unit and unit price, and adds each raw material by entering its name, unit, quantity, and unit price. Existing products are migrated without a price and must be priced before they can be sold. Nothing is inserted ahead of time.
 
 ## Adaptations
 

@@ -17,11 +17,11 @@ $nav = match ($role) {
         '/factory/usage' => 'Material usage',
     ],
     'Sales Person' => [
-        '/sales/new' => 'New sale',
-        '/sales/products' => 'Products',
-        '/sales/customers' => 'Customers',
-        '/sales/history' => 'Sales history',
-        '/sales/returns' => 'Returns',
+        '/sales/new' => '🛒 New Sale',
+        '/sales/customers' => '👥 Customers',
+        '/sales/products' => '📦 Products',
+        '/sales/history' => '📋 Sales History',
+        '/sales/returns' => '↩ Returns',
     ],
     'Administrator' => [
         '/admin/users' => '👥 Manage Users',
