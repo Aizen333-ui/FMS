@@ -67,6 +67,17 @@ check(
     $legacyProducts->query('SELECT UnitPrice FROM Products')->fetchColumn() === null,
     'product price migration leaves existing products unpriced'
 );
+$legacySales = new \PDO('sqlite::memory:');
+$legacySales->exec('CREATE TABLE Sales (SaleID INTEGER PRIMARY KEY, PaymentStatus TEXT NOT NULL)');
+$legacySales->exec('CREATE TABLE SalesPayment (SalesPaymentID INTEGER PRIMARY KEY, SaleID INTEGER, AmountPaid REAL)');
+$legacySales->exec("INSERT INTO Sales (SaleID, PaymentStatus) VALUES (1, 'Paid'), (2, 'Pending'), (3, 'Partial')");
+$legacySales->exec('INSERT INTO SalesPayment (SaleID, AmountPaid) VALUES (1, 100), (2, 100), (3, 100)');
+Schema::ensureSalesPaymentReconciliation($legacySales);
+check(
+    (int) $legacySales->query('SELECT PaymentReconciliationRequired FROM Sales WHERE SaleID = 3')->fetchColumn() === 1
+        && (int) $legacySales->query('SELECT COUNT(*) FROM SalesPayment WHERE SaleID = 2')->fetchColumn() === 0,
+    'legacy partial sales are flagged for reconciliation and false pending receipts are removed'
+);
 Database::execute(
     'INSERT INTO RawMaterial (Name, Quantity, Unit, UnitPrice) VALUES (?, ?, ?, ?)',
     ['Legacy Lime', 4, 'Pail', 8]
@@ -230,7 +241,7 @@ check($totals['subtotal'] === 100.0 && $totals['tax'] === 5.0 && $totals['grand'
 expect(fn () => SalesService::totals([['quantity' => 1, 'unit_price' => 100]], 200, 0), 'negative', 'discount cannot exceed the sale');
 
 $before = ProductionService::available('Tuff Tile');
-expect(fn () => SalesService::complete($id, [['product' => 'Tuff Tile', 'quantity' => 99, 'unit_price' => 10]], 0, 0, 'Cash', 'Paid'), 'Not enough', 'sale rolls back when stock is short');
+expect(fn () => SalesService::complete($id, [['product' => 'Tuff Tile', 'quantity' => 99, 'unit_price' => 10]], 0, 0, 'Cash', '0'), 'Not enough', 'sale rolls back when stock is short');
 check(abs(ProductionService::available('Tuff Tile') - $before) < 0.001, 'failed sale does not change stock');
 
 $saleId = SalesService::complete(
@@ -239,13 +250,48 @@ $saleId = SalesService::complete(
     10,
     5,
     'Cash',
-    'Partial'
+    '50'
 );
 check(abs(ProductionService::available('Tuff Tile') - 2) < 0.001, 'sale consumes stock across batches');
 $items = Database::all('SELECT ProductionID, Quantity FROM SaleItems WHERE SaleID = ? ORDER BY SaleItemID', [$saleId]);
 check(count($items) === 2 && (float) $items[0]['Quantity'] === 4.0 && (float) $items[1]['Quantity'] === 1.0, 'sale lines follow oldest production first');
 $paid = (float) Database::value('SELECT AmountPaid FROM SalesPayment WHERE SaleID = ?', [$saleId]);
-check(abs($paid - 95.0) < 0.001, 'sales payment stores the grand total');
+check(abs($paid - 50.0) < 0.001, 'initial sales payment stores only the amount received');
+$partialInvoice = SalesService::invoice($saleId);
+check(
+    $partialInvoice['PaymentStatus'] === 'Partial'
+        && abs((float) $partialInvoice['BalanceDue'] - 45.0) < 0.001,
+    'partial sale records its outstanding balance'
+);
+expect(
+    fn () => SalesService::recordPayment($saleId, '46', 'Cash'),
+    'exceeds the balance',
+    'installment cannot exceed the remaining balance'
+);
+SalesService::recordPayment($saleId, '20', 'Bank Transfer');
+SalesService::recordPayment($saleId, '25', 'Cash');
+$paidInvoice = SalesService::invoice($saleId);
+check(
+    $paidInvoice['PaymentStatus'] === 'Paid'
+        && abs((float) $paidInvoice['AmountPaid'] - 95.0) < 0.001
+        && (float) $paidInvoice['BalanceDue'] === 0.0
+        && count($paidInvoice['payments']) === 3,
+    'installments append to payment history and close the balance when fully paid'
+);
+$saleHistory = array_values(array_filter(
+    SalesService::history('', 'All Statuses'),
+    static fn (array $row): bool => (int) $row['SaleID'] === $saleId
+))[0] ?? null;
+check(
+    $saleHistory !== null && abs((float) $saleHistory['AmountPaid'] - 95.0) < 0.001
+        && (float) $saleHistory['BalanceDue'] === 0.0,
+    'sales history shows the paid amount and remaining balance'
+);
+check($paidInvoice['PaymentMethod'] === 'Multiple', 'invoice summarizes multiple payment methods');
+check(
+    (int) Database::value('SELECT COUNT(*) FROM SalesPayment WHERE SaleID = ? AND PaymentStatus = ?', [$saleId, 'Paid']) === 3,
+    'payment ledger reflects the sale status after the final installment'
+);
 $currentMonthSales = array_values(array_filter(
     SalesService::dashboard()['monthly_chart'],
     static fn (array $row): bool => $row['Label'] === date('M Y')
@@ -254,6 +300,38 @@ check(
     $currentMonthSales !== null && (int) $currentMonthSales['Orders'] === 1
         && abs($currentMonthSales['Revenue'] - 95.0) < 0.001,
     'sales dashboard chart summarizes monthly orders and revenue'
+);
+
+$pendingSaleId = SalesService::complete(
+    $id,
+    [['product' => 'Tuff Tile', 'quantity' => 1, 'unit_price' => 20]],
+    0,
+    0,
+    'Cash',
+    '0'
+);
+$pendingInvoice = SalesService::invoice($pendingSaleId);
+check(
+    $pendingInvoice['PaymentStatus'] === 'Pending'
+        && (float) $pendingInvoice['AmountPaid'] === 0.0
+        && (float) $pendingInvoice['BalanceDue'] === 20.0
+        && $pendingInvoice['payments'] === [],
+    'sale with no initial payment has a pending balance and no receipt'
+);
+
+Database::execute(
+    'UPDATE Sales SET PaymentStatus = ?, PaymentReconciliationRequired = 1 WHERE SaleID = ?',
+    ['Partial', $saleId]
+);
+SalesService::reconcileLegacyPayments($saleId, '70');
+$reconciledInvoice = SalesService::invoice($saleId);
+check(
+    (int) $reconciledInvoice['PaymentReconciliationRequired'] === 0
+        && $reconciledInvoice['PaymentStatus'] === 'Partial'
+        && abs((float) $reconciledInvoice['AmountPaid'] - 70.0) < 0.001
+        && abs((float) $reconciledInvoice['BalanceDue'] - 25.0) < 0.001
+        && count($reconciledInvoice['payments']) === 1,
+    'legacy partial sale can be reconciled to its verified paid-to-date amount'
 );
 
 $firstStock = (float) Database::value('SELECT Quantity FROM Production WHERE ProductionID = ?', [(int) $items[0]['ProductionID']]);
@@ -357,13 +435,24 @@ check(!str_contains($page, 'href="/sales">Dashboard</a>'), 'sales sidebar omits 
 
 ob_start();
 Http::render('sales/invoice', ['title' => 'Invoice INV-1', 'sale' => [
-    'InvoiceNo' => 'INV-1', 'SaleDate' => date('Y-m-d'), 'CustomerName' => 'Customer',
-    'PaymentMethod' => 'Cash', 'items' => [], 'SubTotal' => 0, 'Discount' => 0,
-    'Tax' => 0, 'GrandTotal' => 0,
+    'SaleID' => 1, 'InvoiceNo' => 'INV-1', 'SaleDate' => date('Y-m-d'), 'CustomerName' => 'Customer',
+    'PaymentMethod' => 'Cash', 'PaymentStatus' => 'Pending', 'PaymentReconciliationRequired' => 0,
+    'AmountPaid' => 0, 'BalanceDue' => 10, 'payments' => [], 'items' => [],
+    'SubTotal' => 10, 'Discount' => 0, 'Tax' => 0, 'GrandTotal' => 10,
 ]], 'print');
 $page = ob_get_clean();
 check(str_contains($page, 'href="/sales">Back</a>'), 'invoice links back to the sales dashboard');
-check(strpos($page, 'href="/sales">Back</a>') > strpos($page, 'Print invoice'), 'invoice back button appears at the end');
+$actionsStart = strpos($page, '<div class="actions invoice-actions no-print">');
+$actionsEnd = $actionsStart === false ? false : strpos($page, '</div>', $actionsStart);
+$actionsMarkup = $actionsStart !== false && $actionsEnd !== false
+    ? substr($page, $actionsStart, $actionsEnd - $actionsStart)
+    : '';
+check(
+    str_contains($actionsMarkup, 'Print invoice') && str_contains($actionsMarkup, '>Back</a>'),
+    'invoice print and back buttons appear together'
+);
+check(str_contains($page, 'class="payment-history no-print"'), 'payment history is hidden from the printed invoice');
+check(str_contains($page, '<h3>Update payment</h3>') && str_contains($page, '>Update payment</button>'), 'invoice payment action is labeled Update payment');
 
 $_SERVER['REQUEST_URI'] = '/sales/returns';
 unset($_SESSION['old']);

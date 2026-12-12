@@ -160,9 +160,11 @@
     if (cart) {
         const discount = cart.querySelector("[name=discount]");
         const tax = cart.querySelector("[name=tax]");
+        const amountReceived = cart.querySelector("[name=amount_received]");
         const subtotal = Number(cart.getAttribute("data-subtotal") || "0");
         const grand = cart.querySelector("[data-grand]");
         const taxOut = cart.querySelector("[data-tax-amount]");
+        let amountReceivedEdited = false;
         const refresh = function () {
             const discountValue = Number(discount && discount.value ? discount.value : "0");
             const taxPercent = Number(tax && tax.value ? tax.value : "0");
@@ -170,9 +172,17 @@
             const total = subtotal - (Number.isFinite(discountValue) ? discountValue : 0) + taxAmount;
             if (taxOut) taxOut.textContent = taxAmount.toFixed(2);
             if (grand) grand.textContent = total.toFixed(2);
+            if (amountReceived) {
+                const payable = Math.max(0, total);
+                amountReceived.max = payable.toFixed(2);
+                if (!amountReceivedEdited) amountReceived.value = payable.toFixed(2);
+            }
         };
         discount && discount.addEventListener("input", refresh);
         tax && tax.addEventListener("input", refresh);
+        amountReceived && amountReceived.addEventListener("input", function () {
+            amountReceivedEdited = true;
+        });
     }
 
     const reason = document.querySelector("[data-reason]");

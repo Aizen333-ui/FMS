@@ -67,6 +67,7 @@ input, select, textarea { background: white; border: 1px solid #cfc3b2; border-r
 textarea { min-height: 4.5rem; }
 input:focus, select:focus, textarea:focus, button:focus { outline: 3px solid #e7b48a; outline-offset: 1px; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.invoice-actions { justify-content: center; margin-top: 1rem; }
 .search-actions { align-items: center; }
 .search-actions button, .search-actions .button { padding-left: 0.6rem; padding-right: 0.6rem; }
 .search-actions .button { display: flex; align-items: center; justify-content: center; text-align: center; }

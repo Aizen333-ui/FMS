@@ -63,6 +63,7 @@ Persisted tables match the desktop queries: `Users`, `SystemAdmins`, `AuditLogs`
 - Damaged returns still do not go back into stock. Other return reasons do.
 - Owner and sales reports include the whole selected end day. The desktop material and production queries used midnight-to-midnight `BETWEEN`, which dropped later times on the end date.
 - A sale grand total cannot be negative.
+- Sales store each amount received as a payment entry. Payment status is derived from the total received; invoices and sales history show paid and outstanding amounts, and later installments cannot exceed the remaining balance. Older partial sales need a verified paid-to-date amount entered once before more payments can be recorded, because the old workflow did not retain the amount actually received.
 - Database backup downloads a logical SQL snapshot into `storage/backups`. The desktop command was SQL Server `BACKUP DATABASE`, which a PHP process cannot run.
 - Charts are HTML bars rather than ScottPlot. Invoices use the browser print dialog. The printed company name remains MS Crete.
 - Adding raw material still creates a payment for quantity times unit price. Worker names stay letters and spaces, 3–30 characters. Production quantity stays from just above 0 through 10,000. Product low stock is at most 5,000; the sales dashboard low-stock count is at most 500.

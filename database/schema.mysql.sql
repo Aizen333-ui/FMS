@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS Sales (
     GrandTotal DECIMAL(18,2) NOT NULL,
     PaymentStatus VARCHAR(30) NOT NULL,
     PaymentMethod VARCHAR(50) NOT NULL,
+    PaymentReconciliationRequired TINYINT(1) NOT NULL DEFAULT 0,
     UNIQUE KEY uq_sales_invoice (InvoiceNo),
     KEY ix_sales_date (SaleDate),
     CONSTRAINT fk_sales_customer FOREIGN KEY (CustomerID) REFERENCES Customers (CustomerID),

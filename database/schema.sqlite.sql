@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS Sales (
     Tax REAL NOT NULL CHECK (Tax >= 0),
     GrandTotal REAL NOT NULL CHECK (GrandTotal >= 0),
     PaymentStatus TEXT NOT NULL,
-    PaymentMethod TEXT NOT NULL
+    PaymentMethod TEXT NOT NULL,
+    PaymentReconciliationRequired INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS SaleItems (

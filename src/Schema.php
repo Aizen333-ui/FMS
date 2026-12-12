@@ -56,6 +56,34 @@ final class Schema
         }
     }
 
+    public static function ensureSalesPaymentReconciliation(PDO $pdo): void
+    {
+        $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $columns = $pdo->query('PRAGMA table_info(Sales)')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($columns as $column) {
+                if (strtolower((string) $column['name']) === 'paymentreconciliationrequired') {
+                    return;
+                }
+            }
+            $pdo->exec('ALTER TABLE Sales ADD COLUMN PaymentReconciliationRequired INTEGER NOT NULL DEFAULT 0');
+        } else {
+            $column = $pdo->query("SHOW COLUMNS FROM Sales LIKE 'PaymentReconciliationRequired'")->fetch(PDO::FETCH_ASSOC);
+            if ($column !== false) {
+                return;
+            }
+            $pdo->exec('ALTER TABLE Sales ADD COLUMN PaymentReconciliationRequired TINYINT(1) NOT NULL DEFAULT 0');
+        }
+
+        $pdo->exec(
+            "DELETE FROM SalesPayment
+             WHERE SaleID IN (SELECT SaleID FROM Sales WHERE PaymentStatus = 'Pending')"
+        );
+        $pdo->exec(
+            "UPDATE Sales SET PaymentReconciliationRequired = 1 WHERE PaymentStatus = 'Partial'"
+        );
+    }
+
     public static function apply(PDO $pdo): void
     {
         $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -72,6 +100,7 @@ final class Schema
             $pdo->exec($statement);
         }
         self::ensureProductUnitPrice($pdo);
+        self::ensureSalesPaymentReconciliation($pdo);
     }
 
     /** @return list<string> */

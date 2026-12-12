@@ -20,7 +20,7 @@
     <div class="table-wrap">
         <table>
             <caption>Sales history</caption>
-            <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Grand total</th><th>Method</th><th>Status</th></tr></thead>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Grand total</th><th>Paid</th><th>Balance due</th><th>Method</th><th>Status</th></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr>
@@ -31,11 +31,13 @@
                     <td><?= Http::e(Http::money($row['Discount'])) ?></td>
                     <td><?= Http::e(Http::money($row['Tax'])) ?></td>
                     <td><?= Http::e(Http::money($row['GrandTotal'])) ?></td>
+                    <td><?= (int) $row['PaymentReconciliationRequired'] === 1 ? 'Reconciliation required' : Http::e(Http::money($row['AmountPaid'])) ?></td>
+                    <td><?= $row['BalanceDue'] === null ? 'Reconciliation required' : Http::e(Http::money($row['BalanceDue'])) ?></td>
                     <td><?= Http::e($row['PaymentMethod']) ?></td>
-                    <td><?= Http::e($row['PaymentStatus']) ?></td>
+                    <td><?= (int) $row['PaymentReconciliationRequired'] === 1 ? 'Reconciliation required' : Http::e($row['PaymentStatus']) ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if ($rows === []): ?><tr><td colspan="9">No sales match.</td></tr><?php endif; ?>
+            <?php if ($rows === []): ?><tr><td colspan="11">No sales match.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

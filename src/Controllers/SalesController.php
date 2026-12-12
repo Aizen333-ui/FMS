@@ -56,7 +56,7 @@ final class SalesController
                         is_numeric(Http::post('discount')) ? (float) Http::post('discount') : 0.0,
                         is_numeric(Http::post('tax')) ? (float) Http::post('tax') : 0.0,
                         Http::post('method'),
-                        Http::post('status')
+                        Http::post('amount_received')
                     );
                     Http::flash('success', 'Sale completed successfully.');
                     Http::clearOld();
@@ -231,6 +231,22 @@ final class SalesController
     public static function invoice(): void
     {
         Guard::database();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $saleId = (int) Http::post('sale_id');
+            $action = Http::post('action');
+            $redirect = $saleId > 0 ? '/sales/invoice?id=' . $saleId : '/sales/history';
+            Guard::handle(function () use ($saleId, $action): string {
+                if ($action === 'record_payment') {
+                    SalesService::recordPayment($saleId, Http::post('amount'), Http::post('method'));
+                    return 'Payment recorded successfully.';
+                }
+                if ($action === 'reconcile_payments') {
+                    SalesService::reconcileLegacyPayments($saleId, Http::post('amount_paid_to_date'));
+                    return 'Previous payments reconciled successfully.';
+                }
+                throw new ValidationException('Unknown payment action.');
+            }, $redirect);
+        }
         $id = (int) Http::query('id');
         if ($id <= 0 && Http::query('invoice') !== '') {
             $id = SalesService::findIdByInvoice(Http::query('invoice')) ?? 0;

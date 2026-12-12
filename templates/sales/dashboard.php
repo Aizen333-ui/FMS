@@ -50,7 +50,7 @@
                     <td><?= Http::e($row['CustomerName']) ?></td>
                     <td><?= Http::e($row['SaleDate']) ?></td>
                     <td><?= Http::e(Http::money($row['GrandTotal'])) ?></td>
-                    <td><?= Http::e($row['PaymentStatus']) ?></td>
+                    <td><?= (int) $row['PaymentReconciliationRequired'] === 1 ? 'Reconciliation required' : Http::e($row['PaymentStatus']) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($data['recent'] === []): ?><tr><td colspan="5">No sales yet.</td></tr><?php endif; ?>

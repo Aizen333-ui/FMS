@@ -51,6 +51,7 @@ function register_routes(Router $router): void
     $router->map('GET', '/sales/returns', [SalesController::class, 'returns'], $sales);
     $router->map('POST', '/sales/returns', [SalesController::class, 'returns'], $sales);
     $router->map('GET', '/sales/invoice', [SalesController::class, 'invoice'], $sales);
+    $router->map('POST', '/sales/invoice', [SalesController::class, 'invoice'], $sales);
 
     $admin = ['Administrator'];
     $router->map('GET', '/admin', [AdminController::class, 'dashboard'], $admin);

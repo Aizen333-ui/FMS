@@ -110,15 +110,11 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label>Payment status
-                    <select name="status" required>
-                        <option value="">Select payment status...</option>
-                        <?php foreach (Catalog::PAYMENT_STATUSES as $status): ?>
-                            <option value="<?= Http::e($status) ?>"><?= Http::e($status) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <label>Amount received now (Rs)
+                    <input name="amount_received" type="number" min="0" max="<?= Http::e((string) $totals['grand']) ?>" step="0.01" value="<?= Http::e(number_format((float) $totals['grand'], 2, '.', '')) ?>" required>
                 </label>
             </div>
+            <p class="note">Payment status is set automatically from the amount received and the remaining balance.</p>
         </form>
         <div class="actions sale-actions">
             <button type="submit" form="complete-sale-form">Complete sale</button>
@@ -170,7 +166,7 @@ $customerId = (int) ($cart['customer_id'] ?? 0);
                     <td><?= Http::e($row['CustomerName']) ?></td>
                     <td><?= Http::e($row['SaleDate']) ?></td>
                     <td><?= Http::e(Http::money($row['GrandTotal'])) ?></td>
-                    <td><?= Http::e($row['PaymentStatus']) ?></td>
+                    <td><?= (int) $row['PaymentReconciliationRequired'] === 1 ? 'Reconciliation required' : Http::e($row['PaymentStatus']) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($completed === []): ?><tr><td colspan="5">No completed sales.</td></tr><?php endif; ?>
